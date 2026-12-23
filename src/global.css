@@ -1,0 +1,29 @@
+/* StyleX 로 표현하기 어려운 전역 기본값만 둔다. 컴포넌트 스타일은 각 컴포넌트의 stylex.create 에 있다 */
+:root {
+  color-scheme: light dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  /* src/tokens.stylex.ts 의 colors.bg · colors.fg 와 같은 값 */
+  background: #fafafa;
+  color: #1a1a1a;
+}
+
+@media (prefers-color-scheme: dark) {
+  body {
+    background: #141414;
+    color: #ececec;
+  }
+}
+
+button,
+select,
+input {
+  font: inherit;
+}

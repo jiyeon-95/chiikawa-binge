@@ -1,0 +1,63 @@
+name: 재생목록 갱신
+
+on:
+  schedule:
+    # GitHub cron 은 UTC 기준이다. KST = UTC + 9
+    # 목요일 09:30 ~ 금요일 08:30 KST, 1시간마다
+    - cron: "30 0-23 * * 4"
+    # 금요일 09:30 ~ 23:30 KST, 1시간마다 (목요일에 안 올라온 경우 대비)
+    - cron: "30 0-14 * * 5"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "이번 주 새 영상을 이미 받았어도 다시 받기"
+        type: boolean
+        default: false
+
+concurrency:
+  group: update-playlist
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      changed: ${{ steps.commit.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: 재생목록 받기
+        run: node scripts/fetch-playlist.mjs
+        env:
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+          FORCE: ${{ inputs.force }}
+
+      - name: 바뀐 내용이 있으면 커밋
+        id: commit
+        run: |
+          git add public/videos.json
+          if git diff --cached --quiet; then
+            echo "바뀐 내용이 없습니다."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore: 재생목록 갱신"
+          git push
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    needs: update
+    if: needs.update.outputs.changed == 'true'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/deploy.yml

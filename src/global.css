@@ -7,18 +7,27 @@
   box-sizing: border-box;
 }
 
+html,
+body,
+#root {
+  height: 100%;
+}
+
 body {
   margin: 0;
   font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
-  /* src/tokens.stylex.ts 의 colors.bg · colors.fg 와 같은 값 */
-  background: #fafafa;
-  color: #1a1a1a;
+  line-height: 1.45;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  /* src/tokens.stylex.ts 의 colors.backdrop · colors.fg 와 같은 값 */
+  background: #f5f5f6;
+  color: #1c1c1f;
 }
 
 @media (prefers-color-scheme: dark) {
   body {
-    background: #141414;
-    color: #ececec;
+    background: #0e0e10;
+    color: #f4f4f5;
   }
 }
 

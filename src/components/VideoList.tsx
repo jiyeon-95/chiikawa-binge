@@ -3,82 +3,82 @@ import * as stylex from "@stylexjs/stylex";
 import type { Video } from "../models/video";
 import { formatDate } from "../utils/format";
 import { colors, radii } from "../tokens.stylex";
+import { CheckIcon } from "./icons";
+
+const LOW_SCREEN = "@media (max-height: 500px)";
 
 const styles = stylex.create({
   list: {
+    flex: 1,
+    minHeight: 0,
+    overflowY: { default: "auto", [LOW_SCREEN]: "visible" },
     listStyle: "none",
     margin: 0,
-    padding: 0,
-    display: "grid",
-    gap: 8,
+    paddingTop: 0,
+    paddingBottom: 20,
+    paddingInline: 10,
   },
-  item: {
+  row: {
     display: "flex",
-    alignItems: "stretch",
-    gap: 4,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderStyle: "solid",
-    borderColor: colors.line,
-    borderRadius: radii.md,
-    overflow: "hidden",
-  },
-  current: {
-    borderColor: colors.accent,
-  },
-  play: {
-    flex: 1,
-    display: "flex",
-    gap: 10,
     alignItems: "center",
-    textAlign: "left",
+    gap: 14,
+    width: "100%",
+    padding: 8,
     borderWidth: 0,
-    padding: 6,
-    backgroundColor: "transparent",
+    borderRadius: 16,
+    textAlign: "left",
+    backgroundColor: { default: "transparent", ":hover": colors.hover },
     color: colors.fg,
-    minWidth: 0,
     cursor: "pointer",
+    outline: { default: "none", ":focus-visible": `2px solid ${colors.accent}` },
+    outlineOffset: -2,
   },
-  watchedPlay: {
-    opacity: 0.55,
+  currentRow: {
+    backgroundColor: colors.soft,
   },
   thumbnail: {
-    width: 120,
+    width: 116,
     aspectRatio: "16 / 9",
     objectFit: "cover",
     borderRadius: radii.sm,
     flexShrink: 0,
-    backgroundColor: colors.line,
+    backgroundColor: colors.placeholder,
+  },
+  watchedThumbnail: {
+    opacity: 0.55,
   },
   text: {
-    display: "grid",
-    gap: 2,
+    flex: 1,
     minWidth: 0,
   },
   title: {
-    fontSize: 14,
-    overflow: "hidden",
-    display: "-webkit-box",
-    WebkitLineClamp: 2,
-    WebkitBoxOrient: "vertical",
+    display: "block",
+    fontSize: 16,
+    fontWeight: 600,
+  },
+  currentTitle: {
+    color: colors.accent,
+  },
+  watchedTitle: {
+    color: colors.muted,
+    fontWeight: 500,
   },
   meta: {
-    fontSize: 12,
+    display: "block",
+    marginTop: 2,
+    fontSize: 13,
     color: colors.muted,
   },
-  watchToggle: {
-    borderWidth: 0,
-    borderLeftWidth: 1,
-    borderLeftStyle: "solid",
-    borderLeftColor: colors.line,
-    backgroundColor: "transparent",
-    fontSize: 12,
+  check: {
+    display: "flex",
+    flexShrink: 0,
+    marginRight: 4,
     color: colors.muted,
-    minWidth: 56,
-    cursor: "pointer",
   },
-  watchedToggle: {
-    color: colors.accent,
+  empty: {
+    paddingBlock: 34,
+    textAlign: "center",
+    color: colors.muted,
   },
 });
 
@@ -87,42 +87,50 @@ interface Props {
   currentId: string | null;
   watchedIds: ReadonlySet<string>;
   onPlay: (id: string) => void;
-  onWatchedToggle: (id: string) => void;
 }
 
-export const VideoList = ({ videos, currentId, watchedIds, onPlay, onWatchedToggle }: Props) => {
+export const VideoList = ({ videos, currentId, watchedIds, onPlay }: Props) => {
   const handlePlayClick = (id: string) => () => {
     onPlay(id);
   };
 
-  const handleWatchedToggleClick = (id: string) => () => {
-    onWatchedToggle(id);
-  };
-
   return (
     <ul {...stylex.props(styles.list)}>
+      {videos.length === 0 && <li {...stylex.props(styles.empty)}>안 본 영상이 없어요</li>}
       {videos.map((video) => {
-        const watched = watchedIds.has(video.id);
+        const current = video.id === currentId;
+        const watched = watchedIds.has(video.id) && !current;
         return (
-          <li key={video.id} {...stylex.props(styles.item, video.id === currentId && styles.current)}>
-            <button type="button" onClick={handlePlayClick(video.id)} {...stylex.props(styles.play, watched && styles.watchedPlay)}>
+          <li key={video.id}>
+            <button
+              type="button"
+              aria-current={current || undefined}
+              onClick={handlePlayClick(video.id)}
+              {...stylex.props(styles.row, current && styles.currentRow)}
+            >
               <img
                 loading="lazy"
                 alt=""
                 src={`https://i.ytimg.com/vi/${video.id}/mqdefault.jpg`}
-                {...stylex.props(styles.thumbnail)}
+                {...stylex.props(styles.thumbnail, watched && styles.watchedThumbnail)}
               />
               <span {...stylex.props(styles.text)}>
-                <span {...stylex.props(styles.title)}>{video.title}</span>
-                <span {...stylex.props(styles.meta)}>{formatDate(video.publishedAt)}</span>
+                <span
+                  {...stylex.props(styles.title, current && styles.currentTitle, watched && styles.watchedTitle)}
+                >
+                  {video.displayTitle}
+                </span>
+                <span {...stylex.props(styles.meta)}>
+                  {formatDate(video.publishedAt)}
+                  {current && " · 재생 중"}
+                  {watched && " · 봤음"}
+                </span>
               </span>
-            </button>
-            <button
-              type="button"
-              onClick={handleWatchedToggleClick(video.id)}
-              {...stylex.props(styles.watchToggle, watched && styles.watchedToggle)}
-            >
-              {watched ? "✓ 봤음" : "안 봄"}
+              {watched && (
+                <span {...stylex.props(styles.check)}>
+                  <CheckIcon />
+                </span>
+              )}
             </button>
           </li>
         );

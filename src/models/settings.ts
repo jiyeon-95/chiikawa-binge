@@ -2,7 +2,7 @@ import * as z from "zod/mini";
 
 import { NextDirectionSchema } from "./next-direction";
 
-export const DEFAULT_SKIP_SECONDS = 60;
+export const DEFAULT_SKIP_SECONDS = 65;
 
 // localStorage 값은 예전 버전이 남긴 것일 수 있어, 필드마다 잘못되면 기본값으로 되돌린다
 export const SettingsSchema = z.object({

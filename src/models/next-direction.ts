@@ -13,4 +13,8 @@ export const toNextDirection = (v: string | null | undefined): NextDirection | n
   return isNextDirection(v) ? v : null;
 };
 
+export const getOppositeDirection = (direction: NextDirection): NextDirection => {
+  return direction === "newer" ? "older" : "newer";
+};
+
 export const NextDirectionSchema = z.enum(NEXT_DIRECTION_VALUES);

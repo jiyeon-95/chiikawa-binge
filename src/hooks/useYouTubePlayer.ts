@@ -37,8 +37,8 @@ interface Options {
   videoId: string | null;
   /** 아웃트로 시작 시점(초). null 이면 건너뛰지 않는다 */
   skipAt: number | null;
-  /** 아웃트로에 닿았을 때 호출한다. 다음 영상으로 넘어가지 않았으면 false 를 돌려주고, 그러면 재생을 멈춘다 */
-  onOutroReach: () => boolean;
+  /** 아웃트로에 닿았을 때 영상마다 한 번 호출한다. 다음 영상으로 바꾸지 않으면 아웃트로가 그대로 이어진다 */
+  onOutroReach: () => void;
   onEnd: () => void;
 }
 
@@ -120,10 +120,7 @@ export const useYouTubePlayer = ({ containerRef, videoId, skipAt, onOutroReach, 
       }
       if (player.getCurrentTime() >= currentSkipAt) {
         handledIdRef.current = currentId;
-        const moved = latestRef.current.onOutroReach();
-        if (!moved) {
-          player.pauseVideo();
-        }
+        latestRef.current.onOutroReach();
       }
     }, CHECK_INTERVAL_MS);
     return () => {

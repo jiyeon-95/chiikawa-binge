@@ -2,18 +2,24 @@ import * as stylex from "@stylexjs/stylex";
 
 const DARK = "@media (prefers-color-scheme: dark)";
 
-// src/global.css 의 body 배경·글자색과 같은 값이다. 바꿀 때 함께 바꾼다
+// backdrop · fg 는 src/global.css 의 body 배경·글자색과 같은 값이다. 바꿀 때 함께 바꾼다
 export const colors = stylex.defineVars({
-  bg: { default: "#fafafa", [DARK]: "#141414" },
-  fg: { default: "#1a1a1a", [DARK]: "#ececec" },
-  muted: { default: "#6b6b6b", [DARK]: "#9a9a9a" },
-  card: { default: "#ffffff", [DARK]: "#1f1f1f" },
-  line: { default: "#e3e3e3", [DARK]: "#333333" },
-  accent: "#e0457b",
-  error: "#d93025",
+  backdrop: { default: "#f5f5f6", [DARK]: "#0e0e10" },
+  bg: { default: "#ffffff", [DARK]: "#18181b" },
+  soft: { default: "#f3f3f5", [DARK]: "#27272b" },
+  hover: { default: "#f8f8f9", [DARK]: "#1f1f23" },
+  placeholder: { default: "#e4e4e8", [DARK]: "#34343a" },
+  fg: { default: "#1c1c1f", [DARK]: "#f4f4f5" },
+  inverse: { default: "#ffffff", [DARK]: "#1c1c1f" },
+  muted: { default: "#6c6c74", [DARK]: "#a5a5ae" },
+  line: { default: "#eaeaed", [DARK]: "#2c2c31" },
+  accent: { default: "#1f74c4", [DARK]: "#6db3f2" },
+  error: { default: "#d93025", [DARK]: "#ff8a80" },
 });
 
 export const radii = stylex.defineVars({
-  sm: "8px",
-  md: "12px",
+  sm: "10px",
+  md: "14px",
+  lg: "18px",
+  full: "999px",
 });

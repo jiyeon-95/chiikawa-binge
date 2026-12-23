@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { SKIP_OFF } from "../models/settings";
 import { compareNewestFirst, toVideo, type Video } from "../models/video";
-import { findNextVideo, getPlayableVideos, getSkipSeconds, getVisibleVideos } from "./playlist";
+import { findNextVideo, findResumePoint, getPlayableVideos, getSkipSeconds, getVisibleVideos, getYears } from "./playlist";
 
 const baseVideo = (overrides: Partial<Video> & { title: string }): Video => {
   return toVideo({ id: overrides.title, publishedAt: "2026-12-24T00:00:00Z", ...overrides });
@@ -47,9 +47,61 @@ describe("getVisibleVideos", () => {
     const playable = [baseVideo({ title: "1화_a" }), baseVideo({ title: "2화_b" })];
     const watchedIds = new Set(["1화_a", "2화_b"]);
     // When
-    const visible = getVisibleVideos({ playable, watchedIds, unwatchedOnly: true, currentId: "2화_b" });
+    const visible = getVisibleVideos({ playable, year: null, watchedIds, unwatchedOnly: true, currentId: "2화_b" });
     // Then
     expect(visible.map((video) => video.title)).toEqual(["2화_b"]);
+  });
+
+  it("연도를 고르면 그 해 영상만 남긴다", () => {
+    // Given
+    const playable = [
+      baseVideo({ title: "2화_b", publishedAt: "2026-01-01T00:00:00Z" }),
+      baseVideo({ title: "1화_a", publishedAt: "2025-12-25T00:00:00Z" }),
+    ];
+    // When
+    const visible = getVisibleVideos({
+      playable,
+      year: "2025",
+      watchedIds: new Set(),
+      unwatchedOnly: false,
+      currentId: null,
+    });
+    // Then
+    expect(getYears(playable)).toEqual(["2026", "2025"]);
+    expect(visible.map((video) => video.title)).toEqual(["1화_a"]);
+  });
+});
+
+describe("findResumePoint", () => {
+  // 최신순 목록: 4화, 3화, 2화, 1화
+  const playable = ["4화_d", "3화_c", "2화_b", "1화_a"].map((title) => baseVideo({ title }));
+
+  it("본 영상 중 가장 최신 화의 다음 화부터 이어 본다", () => {
+    // Given
+    const watchedIds = new Set(["2화_b"]);
+    // When
+    const point = findResumePoint({ playable, watchedIds });
+    // Then
+    expect(point?.video.title).toBe("3화_c");
+    expect(point?.count).toBe(2);
+  });
+
+  it("시청 기록이 없으면 최근 2편부터 시작한다", () => {
+    // Given
+    const watchedIds = new Set<string>();
+    // When
+    const point = findResumePoint({ playable, watchedIds });
+    // Then
+    expect(point?.video.title).toBe("3화_c");
+    expect(point?.count).toBe(2);
+  });
+
+  it("최신 화를 봤으면 이어 볼 영상이 없다", () => {
+    expect(findResumePoint({ playable, watchedIds: new Set(["4화_d"]) })).toBeNull();
+  });
+
+  it("목록이 비어 있으면 이어 볼 영상이 없다", () => {
+    expect(findResumePoint({ playable: [], watchedIds: new Set() })).toBeNull();
   });
 });
 

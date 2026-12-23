@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_SETTINGS, parseSettings } from "./settings";
+import { DEFAULT_SETTINGS, DEFAULT_SKIP_SECONDS, parseSettings } from "./settings";
 
 describe("parseSettings", () => {
   it("저장된 값이 없으면 기본값을 쓴다", () => {
@@ -13,6 +13,6 @@ describe("parseSettings", () => {
     // When
     const settings = parseSettings(raw);
     // Then
-    expect(settings).toEqual({ skipSeconds: 60, hideExtras: false, nextDirection: "newer" });
+    expect(settings).toEqual({ skipSeconds: DEFAULT_SKIP_SECONDS, hideExtras: false, nextDirection: "newer" });
   });
 });

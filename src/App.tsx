@@ -1,43 +1,55 @@
 import * as stylex from "@stylexjs/stylex";
-import { type ChangeEvent, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
+import { Button } from "./components/Button";
+import { FilterBar } from "./components/FilterBar";
 import { Header } from "./components/Header";
 import { PlayerSection } from "./components/PlayerSection";
-import { SettingsPanel } from "./components/SettingsPanel";
+import { ResumeSection } from "./components/ResumeSection";
+import { SettingsDialog } from "./components/SettingsDialog";
 import { VideoList } from "./components/VideoList";
 import { STORAGE_KEYS } from "./constants/playlist";
 import { useStoredState } from "./hooks/useStoredState";
 import { useVideos } from "./hooks/useVideos";
+import { getOppositeDirection } from "./models/next-direction";
 import { parseSettings, parseSkipOverrides, parseWatchedIds, type Settings, SKIP_OFF } from "./models/settings";
-import { findNextVideo, getPlayableVideos, getSkipSeconds, getVisibleVideos } from "./utils/playlist";
+import {
+  findNextVideo,
+  findResumePoint,
+  getPlayableVideos,
+  getSkipSeconds,
+  getVisibleVideos,
+  getYears,
+} from "./utils/playlist";
 import { colors } from "./tokens.stylex";
+
+// 화면이 낮으면(가로로 돌린 휴대폰) 고정 플레이어가 목록을 다 가리므로 페이지 전체를 스크롤한다
+const LOW_SCREEN = "@media (max-height: 500px)";
 
 const styles = stylex.create({
   page: {
+    display: "flex",
+    flexDirection: "column",
+    maxWidth: 560,
+    height: { default: "100dvh", [LOW_SCREEN]: "auto" },
+    minHeight: "100%",
     marginInline: "auto",
-    maxWidth: 860,
-    padding: 16,
+    backgroundColor: colors.bg,
   },
   status: {
-    fontSize: 13,
+    display: "grid",
+    justifyItems: "center",
+    gap: 14,
+    paddingBlock: 40,
+    paddingInline: 18,
+    textAlign: "center",
     color: colors.muted,
-    minHeight: "1.2em",
+  },
+  message: {
+    margin: 0,
   },
   error: {
     color: colors.error,
-  },
-  toolbar: {
-    display: "flex",
-    justifyContent: "space-between",
-    alignItems: "center",
-    fontSize: 13,
-    color: colors.muted,
-    marginBlock: 8,
-  },
-  toolbarLabel: {
-    display: "flex",
-    alignItems: "center",
-    gap: 4,
   },
 });
 
@@ -48,8 +60,8 @@ export const App = () => {
   const [watchedList, setWatchedList] = useStoredState(STORAGE_KEYS.watched, parseWatchedIds);
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [unwatchedOnly, setUnwatchedOnly] = useState(false);
+  const [selectedYear, setSelectedYear] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
 
   const videos = useMemo(() => {
     return state.status === "success" ? state.videos : [];
@@ -60,7 +72,12 @@ export const App = () => {
   const playable = useMemo(() => {
     return getPlayableVideos({ videos, hideExtras: settings.hideExtras });
   }, [videos, settings.hideExtras]);
-  const visible = getVisibleVideos({ playable, watchedIds, unwatchedOnly, currentId });
+  const years = useMemo(() => {
+    return getYears(playable);
+  }, [playable]);
+  // 고르지 않았으면 가장 최근 연도를 보여 준다
+  const year = selectedYear ?? years[0] ?? null;
+  const visible = getVisibleVideos({ playable, year, watchedIds, unwatchedOnly, currentId });
 
   const currentVideo =
     videos.find((video) => {
@@ -69,23 +86,20 @@ export const App = () => {
   const skipAt = currentVideo
     ? getSkipSeconds({ video: currentVideo, overrides, defaultSkipSeconds: settings.skipSeconds })
     : null;
+  const nextVideo = findNextVideo({ list: playable, currentId, direction: settings.nextDirection });
+  const previousVideo = findNextVideo({
+    list: playable,
+    currentId,
+    direction: getOppositeDirection(settings.nextDirection),
+  });
+  const showsStart = currentId === null && (state.status === "loading" || playable.length > 0);
+  const resumePoint = findResumePoint({ playable, watchedIds });
   const hasOverride = currentId !== null && overrides[currentId] !== undefined;
 
   const markWatched = (id: string) => {
     setWatchedList((prev) => {
       return prev.includes(id) ? prev : [...prev, id];
     });
-  };
-
-  /** 다음 영상으로 넘어갔으면 true */
-  const playNext = (): boolean => {
-    const next = findNextVideo({ list: playable, currentId, direction: settings.nextDirection });
-    if (!next) {
-      setNotice("더 넘어갈 영상이 없습니다.");
-      return false;
-    }
-    setCurrentId(next.id);
-    return true;
   };
 
   const setOverride = (value: number | undefined) => {
@@ -98,29 +112,20 @@ export const App = () => {
     });
   };
 
-  const handleRefreshClick = () => {
-    setNotice(null);
-    reload();
+  const handleSettingsClick = () => {
+    setSettingsOpen(true);
   };
 
-  const handleSettingsClick = () => {
-    setSettingsOpen((prev) => {
-      return !prev;
-    });
+  const handleSettingsClose = () => {
+    setSettingsOpen(false);
   };
 
   const handleSettingsSave = (next: Settings) => {
     setSettings(next);
     setSettingsOpen(false);
-    setNotice("설정을 저장했습니다.");
-  };
-
-  const handleUnwatchedOnlyChange = (event: ChangeEvent<HTMLInputElement>) => {
-    setUnwatchedOnly(event.target.checked);
   };
 
   const handlePlay = (id: string) => {
-    setNotice(null);
     setCurrentId(id);
   };
 
@@ -134,18 +139,14 @@ export const App = () => {
     });
   };
 
-  const handleOutroReach = (): boolean => {
+  // 아웃트로에 닿았을 때와 영상이 끝났을 때 같은 일을 한다. 다음 영상이 없으면 아웃트로까지 그대로 재생된다
+  const handleVideoFinish = () => {
     if (currentId !== null) {
       markWatched(currentId);
     }
-    return playNext();
-  };
-
-  const handleEnd = () => {
-    if (currentId !== null) {
-      markWatched(currentId);
+    if (nextVideo) {
+      setCurrentId(nextVideo.id);
     }
-    playNext();
   };
 
   const handleSkipAtChange = (seconds: number) => {
@@ -160,50 +161,65 @@ export const App = () => {
     setOverride(undefined);
   };
 
-  const isError = notice === null && state.status === "error";
-  const statusText = (() => {
-    if (notice !== null) {
-      return notice;
-    }
-    if (state.status === "loading") {
-      return "불러오는 중...";
-    }
-    if (state.status === "error") {
-      return state.message;
-    }
-    return state.lastNewVideoAt
-      ? `마지막 새 영상 확인: ${new Date(state.lastNewVideoAt).toLocaleString("ko-KR")}`
-      : "";
-  })();
-
   return (
     <main {...stylex.props(styles.page)}>
-      <Header onRefreshClick={handleRefreshClick} onSettingsClick={handleSettingsClick} />
-      {settingsOpen && <SettingsPanel settings={settings} onSave={handleSettingsSave} />}
-      <p {...stylex.props(styles.status, isError && styles.error)}>{statusText}</p>
+      <Header onSettingsClick={handleSettingsClick} />
+      {showsStart && (
+        <ResumeSection
+          latestVideo={playable[0] ?? null}
+          resumePoint={resumePoint}
+          direction={settings.nextDirection}
+          onPlay={handlePlay}
+        />
+      )}
       <PlayerSection
         video={currentVideo}
+        previousVideo={previousVideo}
+        nextVideo={nextVideo}
         skipAt={skipAt}
         hasOverride={hasOverride}
-        onOutroReach={handleOutroReach}
-        onEnd={handleEnd}
+        watched={currentId !== null && watchedIds.has(currentId)}
+        onPlay={handlePlay}
+        onOutroReach={handleVideoFinish}
+        onEnd={handleVideoFinish}
         onSkipAtChange={handleSkipAtChange}
         onSkipOff={handleSkipOff}
         onSkipReset={handleSkipReset}
-      />
-      <div {...stylex.props(styles.toolbar)}>
-        <label {...stylex.props(styles.toolbarLabel)}>
-          <input type="checkbox" checked={unwatchedOnly} onChange={handleUnwatchedOnlyChange} /> 안 본 것만
-        </label>
-        <span>{visible.length}개</span>
-      </div>
-      <VideoList
-        videos={visible}
-        currentId={currentId}
-        watchedIds={watchedIds}
-        onPlay={handlePlay}
         onWatchedToggle={handleWatchedToggle}
       />
+      {state.status === "error" && (
+        <div {...stylex.props(styles.status)}>
+          <p {...stylex.props(styles.message, styles.error)}>{state.message}</p>
+          <Button onClick={reload}>다시 시도</Button>
+        </div>
+      )}
+      {state.status === "success" && (
+        <>
+          <FilterBar
+            years={years}
+            year={year}
+            unwatchedOnly={unwatchedOnly}
+            onYearChange={setSelectedYear}
+            onUnwatchedOnlyChange={setUnwatchedOnly}
+          />
+          {/* 필터를 바꾸면 목록을 새로 그려 맨 위부터 보여 준다 */}
+          <VideoList
+            key={`${year}-${unwatchedOnly}`}
+            videos={visible}
+            currentId={currentId}
+            watchedIds={watchedIds}
+            onPlay={handlePlay}
+          />
+        </>
+      )}
+      {settingsOpen && (
+        <SettingsDialog
+          settings={settings}
+          lastNewVideoAt={state.status === "success" ? state.lastNewVideoAt : null}
+          onSave={handleSettingsSave}
+          onClose={handleSettingsClose}
+        />
+      )}
     </main>
   );
 };

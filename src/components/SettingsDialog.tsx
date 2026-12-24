@@ -4,6 +4,7 @@ import { type ChangeEvent, useState } from "react";
 import { toNextDirection } from "../models/next-direction";
 import { DEFAULT_SKIP_SECONDS, type Settings } from "../models/settings";
 import { colors, radii } from "../tokens.stylex";
+import { AdGuide } from "./AdGuide";
 import { Button } from "./Button";
 import { Dialog } from "./Dialog";
 
@@ -106,6 +107,7 @@ export const SettingsDialog = ({ settings, lastNewVideoAt, onSave, onClose }: Pr
           {...stylex.props(styles.checkbox)}
         />
       </label>
+      <AdGuide />
       <p {...stylex.props(styles.hint)}>설정과 시청 기록은 이 브라우저에만 저장됩니다.</p>
       {lastNewVideoAt && (
         <p {...stylex.props(styles.hint)}>마지막 새 영상 확인: {new Date(lastNewVideoAt).toLocaleString("ko-KR")}</p>

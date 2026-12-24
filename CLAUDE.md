@@ -26,7 +26,7 @@
 src/
   App.tsx                    상태 연결 (설정 · 시청 기록 · 영상별 시점은 localStorage)
   components/                Header, ResumeSection(재생 전 이어보기), PlayerSection, InfoRow(그 아래 정보 줄), VideoMenuDialog(⋯ 메뉴), FilterBar, VideoList,
-                             SettingsDialog, Dialog(모달 공통), Button, icons
+                             SettingsDialog, AdGuide(설정 안의 광고 · 로그인 안내), Dialog(모달 공통), Button, icons
   hooks/useYouTubePlayer.ts  IFrame API 로드, 300ms 마다 재생 위치 확인 → 아웃트로면 다음 영상
   hooks/useVideos.ts         public/videos.json 읽기 (zod 검증)
   hooks/useStoredState.ts    localStorage 상태

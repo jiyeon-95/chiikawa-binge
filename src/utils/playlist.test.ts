@@ -2,7 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import { SKIP_OFF } from "../models/settings";
 import { compareNewestFirst, toVideo, type Video } from "../models/video";
-import { findNextVideo, findResumePoint, getPlayableVideos, getSkipSeconds, getVisibleVideos, getYears } from "./playlist";
+import {
+  findNextVideo,
+  findResumePoint,
+  getPlayableVideos,
+  getSkipSeconds,
+  getVisibleVideos,
+  sortVideos,
+} from "./playlist";
 
 const baseVideo = (overrides: Partial<Video> & { title: string }): Video => {
   return toVideo({ id: overrides.title, publishedAt: "2026-12-24T00:00:00Z", ...overrides });
@@ -47,28 +54,9 @@ describe("getVisibleVideos", () => {
     const playable = [baseVideo({ title: "1화_a" }), baseVideo({ title: "2화_b" })];
     const watchedIds = new Set(["1화_a", "2화_b"]);
     // When
-    const visible = getVisibleVideos({ playable, year: null, watchedIds, unwatchedOnly: true, currentId: "2화_b" });
+    const visible = getVisibleVideos({ playable, watchedIds, unwatchedOnly: true, currentId: "2화_b" });
     // Then
     expect(visible.map((video) => video.title)).toEqual(["2화_b"]);
-  });
-
-  it("연도를 고르면 그 해 영상만 남긴다", () => {
-    // Given
-    const playable = [
-      baseVideo({ title: "2화_b", publishedAt: "2026-01-01T00:00:00Z" }),
-      baseVideo({ title: "1화_a", publishedAt: "2025-12-25T00:00:00Z" }),
-    ];
-    // When
-    const visible = getVisibleVideos({
-      playable,
-      year: "2025",
-      watchedIds: new Set(),
-      unwatchedOnly: false,
-      currentId: null,
-    });
-    // Then
-    expect(getYears(playable)).toEqual(["2026", "2025"]);
-    expect(visible.map((video) => video.title)).toEqual(["1화_a"]);
   });
 });
 
@@ -80,7 +68,7 @@ describe("findResumePoint", () => {
     // Given
     const watchedIds = new Set(["2화_b"]);
     // When
-    const point = findResumePoint({ playable, watchedIds });
+    const point = findResumePoint({ playable, watchedIds, sortOrder: "newest" });
     // Then
     expect(point?.video.title).toBe("3화_c");
     expect(point?.count).toBe(2);
@@ -90,18 +78,67 @@ describe("findResumePoint", () => {
     // Given
     const watchedIds = new Set<string>();
     // When
-    const point = findResumePoint({ playable, watchedIds });
+    const point = findResumePoint({ playable, watchedIds, sortOrder: "newest" });
     // Then
     expect(point?.video.title).toBe("3화_c");
     expect(point?.count).toBe(2);
   });
 
   it("최신 화를 봤으면 이어 볼 영상이 없다", () => {
-    expect(findResumePoint({ playable, watchedIds: new Set(["4화_d"]) })).toBeNull();
+    expect(findResumePoint({ playable, watchedIds: new Set(["4화_d"]), sortOrder: "newest" })).toBeNull();
   });
 
   it("목록이 비어 있으면 이어 볼 영상이 없다", () => {
-    expect(findResumePoint({ playable: [], watchedIds: new Set() })).toBeNull();
+    expect(findResumePoint({ playable: [], watchedIds: new Set(), sortOrder: "newest" })).toBeNull();
+  });
+});
+
+describe("findResumePoint - 올린순", () => {
+  // 최신순 목록: 4화, 3화, 2화, 1화
+  const playable = ["4화_d", "3화_c", "2화_b", "1화_a"].map((title) => baseVideo({ title }));
+
+  it("시청 기록이 없으면 1화부터 전체를 본다", () => {
+    // Given
+    const watchedIds = new Set<string>();
+    // When
+    const point = findResumePoint({ playable, watchedIds, sortOrder: "oldest" });
+    // Then
+    expect(point?.video.title).toBe("1화_a");
+    expect(point?.count).toBe(4);
+  });
+
+  it("최신 화를 이미 봤어도 안 본 영상 중 가장 먼저 올라온 화부터 본다", () => {
+    // Given
+    const watchedIds = new Set(["1화_a", "4화_d"]);
+    // When
+    const point = findResumePoint({ playable, watchedIds, sortOrder: "oldest" });
+    // Then
+    expect(point?.video.title).toBe("2화_b");
+    expect(point?.count).toBe(2);
+  });
+
+  it("모두 봤으면 이어 볼 영상이 없다", () => {
+    // Given
+    const watchedIds = new Set(playable.map((video) => video.id));
+    // When
+    const point = findResumePoint({ playable, watchedIds, sortOrder: "oldest" });
+    // Then
+    expect(point).toBeNull();
+  });
+});
+
+describe("sortVideos", () => {
+  it("올린순이면 원래 목록은 그대로 두고 1화부터 나오는 목록을 만든다", () => {
+    // Given
+    const videos = [
+      baseVideo({ title: "2화_b", publishedAt: "2026-01-01T00:00:00Z" }),
+      baseVideo({ title: "1화_a", publishedAt: "2025-12-25T00:00:00Z" }),
+    ];
+    // When
+    const sorted = sortVideos({ videos, sortOrder: "oldest" });
+    // Then
+    expect(sorted.map((video) => video.title)).toEqual(["1화_a", "2화_b"]);
+    expect(videos[0]?.title).toBe("2화_b");
   });
 });
 

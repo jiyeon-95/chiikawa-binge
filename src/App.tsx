@@ -13,13 +13,14 @@ import { useStoredState } from "./hooks/useStoredState";
 import { useVideos } from "./hooks/useVideos";
 import { getOppositeDirection } from "./models/next-direction";
 import { parseSettings, parseSkipOverrides, parseWatchedIds, type Settings, SKIP_OFF } from "./models/settings";
+import { parseSortOrder } from "./models/sort-order";
 import {
   findNextVideo,
   findResumePoint,
   getPlayableVideos,
   getSkipSeconds,
   getVisibleVideos,
-  getYears,
+  sortVideos,
 } from "./utils/playlist";
 import { colors } from "./tokens.stylex";
 
@@ -56,11 +57,11 @@ const styles = stylex.create({
 export const App = () => {
   const { state, reload } = useVideos();
   const [settings, setSettings] = useStoredState(STORAGE_KEYS.settings, parseSettings);
+  const [sortOrder, setSortOrder] = useStoredState(STORAGE_KEYS.sortOrder, parseSortOrder);
   const [overrides, setOverrides] = useStoredState(STORAGE_KEYS.overrides, parseSkipOverrides);
   const [watchedList, setWatchedList] = useStoredState(STORAGE_KEYS.watched, parseWatchedIds);
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [unwatchedOnly, setUnwatchedOnly] = useState(false);
-  const [selectedYear, setSelectedYear] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   const videos = useMemo(() => {
@@ -72,17 +73,18 @@ export const App = () => {
   const playable = useMemo(() => {
     return getPlayableVideos({ videos, hideExtras: settings.hideExtras });
   }, [videos, settings.hideExtras]);
-  const years = useMemo(() => {
-    return getYears(playable);
-  }, [playable]);
-  // 고르지 않았으면 가장 최근 연도를 보여 준다
-  const year = selectedYear ?? years[0] ?? null;
-  const visible = getVisibleVideos({ playable, year, watchedIds, unwatchedOnly, currentId });
+  const sorted = useMemo(() => {
+    return sortVideos({ videos: playable, sortOrder });
+  }, [playable, sortOrder]);
+  const resumePoint = findResumePoint({ playable, watchedIds, sortOrder });
 
   const currentVideo =
     videos.find((video) => {
       return video.id === currentId;
     }) ?? null;
+  // 올린순은 이어 볼 화가 목록 한참 아래에 있을 수 있어 그 위치부터 보여 준다
+  const listStartId = sortOrder === "oldest" ? (currentId ?? resumePoint?.video.id ?? null) : null;
+  const visible = getVisibleVideos({ playable: sorted, watchedIds, unwatchedOnly, currentId });
   const skipAt = currentVideo
     ? getSkipSeconds({ video: currentVideo, overrides, defaultSkipSeconds: settings.skipSeconds })
     : null;
@@ -93,7 +95,6 @@ export const App = () => {
     direction: getOppositeDirection(settings.nextDirection),
   });
   const showsStart = currentId === null && (state.status === "loading" || playable.length > 0);
-  const resumePoint = findResumePoint({ playable, watchedIds });
   const hasOverride = currentId !== null && overrides[currentId] !== undefined;
 
   const markWatched = (id: string) => {
@@ -166,8 +167,9 @@ export const App = () => {
       <Header onSettingsClick={handleSettingsClick} />
       {showsStart && (
         <ResumeSection
-          latestVideo={playable[0] ?? null}
+          playable={playable}
           resumePoint={resumePoint}
+          sortOrder={sortOrder}
           direction={settings.nextDirection}
           onPlay={handlePlay}
         />
@@ -196,16 +198,16 @@ export const App = () => {
       {state.status === "success" && (
         <>
           <FilterBar
-            years={years}
-            year={year}
+            sortOrder={sortOrder}
             unwatchedOnly={unwatchedOnly}
-            onYearChange={setSelectedYear}
+            onSortOrderChange={setSortOrder}
             onUnwatchedOnlyChange={setUnwatchedOnly}
           />
-          {/* 필터를 바꾸면 목록을 새로 그려 맨 위부터 보여 준다 */}
+          {/* 순서나 필터를 바꾸면 목록을 새로 그려 처음 위치로 되돌린다 */}
           <VideoList
-            key={`${year}-${unwatchedOnly}`}
+            key={`${sortOrder}-${unwatchedOnly}`}
             videos={visible}
+            startId={listStartId}
             currentId={currentId}
             watchedIds={watchedIds}
             onPlay={handlePlay}

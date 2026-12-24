@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { VIDEOS_URL } from "../constants/playlist";
-import { compareNewestFirst, toVideo, type Video, VideosFileSchema } from "../models/video";
+import { toNewestFirstVideos, type Video, VideosFileSchema } from "../models/video";
 
 type VideosState =
   | { status: "loading" }
@@ -20,7 +20,7 @@ const fetchVideos = async (): Promise<VideosState> => {
   if (!parsed.success) {
     return { status: "error", message: "목록 파일(videos.json) 형식이 올바르지 않습니다." };
   }
-  const videos = parsed.data.videos.map(toVideo).sort(compareNewestFirst);
+  const videos = toNewestFirstVideos(parsed.data.videos);
   return { status: "success", videos, lastNewVideoAt: parsed.data.lastNewVideoAt };
 };
 

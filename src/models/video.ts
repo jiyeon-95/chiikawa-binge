@@ -37,10 +37,6 @@ export const toVideo = (record: VideoRecord): Video => {
   return { ...record, episode: getEpisodeNumber(record.title), displayTitle: getDisplayTitle(record.title) };
 };
 
-export const getYear = (video: Video): string => {
-  return video.publishedAt.slice(0, 4);
-};
-
 export const isEpisode = (video: Video): boolean => {
   return video.episode !== null;
 };
@@ -58,4 +54,14 @@ export const compareNewestFirst = (a: Video, b: Video): number => {
     return episodeB - episodeA;
   }
   return a.publishedAt < b.publishedAt ? 1 : -1;
+};
+
+/** 받은 영상을 최신순 목록으로 만든다. 원본 재생목록에 같은 영상이 두 번 들어 있기도 해서 하나만 남긴다 */
+export const toNewestFirstVideos = (records: VideoRecord[]): Video[] => {
+  const uniqueRecords = new Map(
+    records.map((record) => {
+      return [record.id, record];
+    }),
+  );
+  return [...uniqueRecords.values()].map(toVideo).sort(compareNewestFirst);
 };

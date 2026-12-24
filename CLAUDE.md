@@ -25,12 +25,12 @@
 ```
 src/
   App.tsx                    상태 연결 (설정 · 시청 기록 · 영상별 시점은 localStorage)
-  components/                Header, ResumeSection(재생 전 이어보기), PlayerSection, InfoRow(그 아래 정보 줄), VideoMenuDialog(⋯ 메뉴), FilterBar, VideoList,
+  components/                Header, ResumeSection(재생 전 이어보기), PlayerSection, InfoRow(그 아래 정보 줄), VideoMenuDialog(⋯ 메뉴), FilterBar(순서 · 안 본 것만), VideoList,
                              SettingsDialog, AdGuide(설정 안의 광고 · 로그인 안내), Dialog(모달 공통), Button, icons
   hooks/useYouTubePlayer.ts  IFrame API 로드, 300ms 마다 재생 위치 확인 → 아웃트로면 다음 영상
   hooks/useVideos.ts         public/videos.json 읽기 (zod 검증)
   hooks/useStoredState.ts    localStorage 상태
-  models/                    video(정렬 · 화 번호), settings, next-direction (zod 스키마 · 타입 가드)
+  models/                    video(정렬 · 화 번호), settings, next-direction, sort-order (zod 스키마 · 타입 가드)
   utils/playlist.ts          목록 거르기 · 이어보기 지점 · 건너뛰기 시점 · 다음 영상 찾기 (테스트 있음)
   tokens.stylex.ts           색 · 둥글기 토큰 (다크 모드 포함)
   global.css                 StyleX 로 못 하는 전역 기본값. 이 파일이 없으면 StyleX CSS 가 페이지에 연결되지 않는다
@@ -43,8 +43,10 @@ scripts/fetch-playlist.mjs   재생목록 → public/videos.json
 - 화면: 주로 모바일에서 본다. PC 도 같은 레이아웃을 최대 560px 로 가운데에 둔다. 플레이어는 고정되고 목록만 스크롤되며, 화면 높이가 500px 이하(가로로 돌린 휴대폰)면 페이지 전체가 스크롤된다
 - 디자인: 흰 바탕 · 무채색 위주. 파스텔 배경, 노란 포인트 색, 장식용 얼굴 아이콘은 시안에서 써 보고 뺐다. 공식 캐릭터 그림은 저작권 때문에 레포에 넣지 않고 썸네일로만 보여 준다
 - 재생 전(ResumeSection)과 재생 중(PlayerSection)은 높이가 같아야 한다. 다르면 재생을 시작할 때 목록이 밀린다
-- 이어보기: 본 영상 중 가장 최신 화의 다음 화부터 시작한다. 시청 기록이 없으면 최근 2편부터
+- 이어보기(최신순): 본 영상 중 가장 최신 화의 다음 화부터 시작한다. 시청 기록이 없으면 최근 2편부터
 - 최신 화는 넘어갈 영상이 없으므로 아웃트로에서 멈추지 않고 끝까지 재생한다
+- 목록 순서: 최신순(기본) · 올린순을 고를 수 있고 `yl.sortOrder` 에 저장한다. 올린순은 처음 정주행하는 사람용이라, 안 본 영상 중 가장 먼저 올라온 화부터 이어 보고, 목록도 그 화 위치부터 보여 준다. 연도 필터는 쓸 일이 적어 뺐다
+- 원본 재생목록에 같은 영상이 두 번 들어 있기도 하다 (155 · 156화). `toNewestFirstVideos` 에서 하나만 남긴다
 - 정렬: 날짜 내림차순, 같은 날이면 화 번호 내림차순 (1~11화가 같은 날 올라온 적 있음)
 - 이번 주 판단: 목요일 0시 KST 를 주의 시작으로 본다. `videos.json` 의 `releaseWeek.found` 로 이번 주에 받은 새 영상 수를 센다
 - Actions 기본 토큰으로 푸시한 커밋은 push 이벤트를 일으키지 않는다. 그래서 갱신 워크플로우가 배포 워크플로우를 `workflow_call` 로 부르고, 배포는 `ref: main` 으로 최신 커밋을 받는다

@@ -1,6 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 
 import type { NextDirection } from "../models/next-direction";
+import type { SortOrder } from "../models/sort-order";
 import type { Video } from "../models/video";
 import type { ResumePoint } from "../utils/playlist";
 import { colors } from "../tokens.stylex";
@@ -54,40 +55,56 @@ interface StartInfo {
 
 const getStartInfo = ({
   latestVideo,
+  firstVideo,
+  totalCount,
   resumePoint,
+  sortOrder,
   direction,
 }: {
   latestVideo: Video;
+  firstVideo: Video;
+  totalCount: number;
   resumePoint: ResumePoint | null;
+  sortOrder: SortOrder;
   direction: NextDirection;
 }): StartInfo => {
   // 이어보기는 안 본 화부터 최신 화까지 보는 기능이라, 이전 화 방향으로 넘길 때는 최신 화부터 시작한다
   if (direction === "older") {
     return { video: latestVideo, title: "최신 화부터 거꾸로 보기", sub: latestVideo.displayTitle, action: "재생" };
   }
+  if (!resumePoint && sortOrder === "oldest") {
+    return { video: firstVideo, title: "모든 화를 다 봤어요", sub: "새 영상은 목요일에 올라와요", action: "처음부터 보기" };
+  }
   if (!resumePoint) {
     return { video: latestVideo, title: "최신 화까지 다 봤어요", sub: "새 영상은 목요일에 올라와요", action: "다시 보기" };
   }
   const { video, count } = resumePoint;
+  if (sortOrder === "oldest" && count === totalCount) {
+    return { video, title: "처음부터 정주행하기", sub: `${video.displayTitle} · 모두 ${count}편`, action: "시작하기" };
+  }
   return {
     video,
-    title: `새 영상 ${count}편`,
+    title: sortOrder === "oldest" ? `안 본 영상 ${count}편` : `새 영상 ${count}편`,
     sub: video.episode === null ? video.displayTitle : `${video.episode}화부터 볼 차례예요`,
     action: "이어보기",
   };
 };
 
 interface Props {
-  /** 목록을 불러오는 중이면 null. 자리만 잡아 둔다 */
-  latestVideo: Video | null;
+  /** 최신순 목록. 불러오는 중이면 비어 있고, 이때는 자리만 잡아 둔다 */
+  playable: Video[];
   resumePoint: ResumePoint | null;
+  sortOrder: SortOrder;
   direction: NextDirection;
   onPlay: (id: string) => void;
 }
 
 /** 재생 전 화면. 재생을 시작해도 목록이 밀리지 않도록 PlayerSection 과 같은 높이를 차지한다 */
-export const ResumeSection = ({ latestVideo, resumePoint, direction, onPlay }: Props) => {
-  if (!latestVideo) {
+export const ResumeSection = ({ playable, resumePoint, sortOrder, direction, onPlay }: Props) => {
+  const latestVideo = playable[0];
+  const firstVideo = playable.at(-1);
+
+  if (!latestVideo || !firstVideo) {
     return (
       <section {...stylex.props(styles.section)}>
         <div {...stylex.props(styles.poster)} />
@@ -96,7 +113,14 @@ export const ResumeSection = ({ latestVideo, resumePoint, direction, onPlay }: P
     );
   }
 
-  const { video, title, sub, action } = getStartInfo({ latestVideo, resumePoint, direction });
+  const { video, title, sub, action } = getStartInfo({
+    latestVideo,
+    firstVideo,
+    totalCount: playable.length,
+    resumePoint,
+    sortOrder,
+    direction,
+  });
 
   const handlePlayClick = () => {
     onPlay(video.id);

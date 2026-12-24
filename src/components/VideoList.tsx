@@ -1,4 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
+import { useLayoutEffect, useRef } from "react";
 
 import type { Video } from "../models/video";
 import { formatDate } from "../utils/format";
@@ -84,24 +85,38 @@ const styles = stylex.create({
 
 interface Props {
   videos: Video[];
+  /** 목록을 처음 그릴 때 맨 위에 보여 줄 영상. null 이면 첫 영상부터 보여 준다 */
+  startId: string | null;
   currentId: string | null;
   watchedIds: ReadonlySet<string>;
   onPlay: (id: string) => void;
 }
 
-export const VideoList = ({ videos, currentId, watchedIds, onPlay }: Props) => {
+export const VideoList = ({ videos, startId, currentId, watchedIds, onPlay }: Props) => {
+  const listRef = useRef<HTMLUListElement>(null);
+  const startRowRef = useRef<HTMLLIElement>(null);
+
+  // 처음 그릴 때만 옮긴다. 보는 동안 따라 옮기면 목록을 둘러보던 위치를 잃는다
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    const row = startRowRef.current;
+    if (list && row) {
+      list.scrollTop += row.getBoundingClientRect().top - list.getBoundingClientRect().top;
+    }
+  }, []);
+
   const handlePlayClick = (id: string) => () => {
     onPlay(id);
   };
 
   return (
-    <ul {...stylex.props(styles.list)}>
+    <ul ref={listRef} {...stylex.props(styles.list)}>
       {videos.length === 0 && <li {...stylex.props(styles.empty)}>안 본 영상이 없어요</li>}
       {videos.map((video) => {
         const current = video.id === currentId;
         const watched = watchedIds.has(video.id) && !current;
         return (
-          <li key={video.id}>
+          <li key={video.id} ref={video.id === startId ? startRowRef : undefined}>
             <button
               type="button"
               aria-current={current || undefined}

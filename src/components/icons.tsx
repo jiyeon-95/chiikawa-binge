@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
 
-const Icon = ({ children }: { children: ReactNode }) => {
+const Icon = ({ size = 22, children }: { size?: number; children: ReactNode }) => {
   return (
     <svg
       viewBox="0 0 24 24"
-      width={22}
-      height={22}
+      width={size}
+      height={size}
       fill="none"
       stroke="currentColor"
       strokeWidth={1.9}
@@ -64,6 +64,23 @@ export const PlayIcon = () => {
   return (
     <Icon>
       <path d="M8 5.5v13l10.5-6.5z" fill="currentColor" />
+    </Icon>
+  );
+};
+
+export const SortIcon = () => {
+  return (
+    <Icon size={18}>
+      <path d="M8 5v14M4 9l4-4 4 4M16 19V5M12 15l4 4 4-4" />
+    </Icon>
+  );
+};
+
+export const CheckboxIcon = ({ checked }: { checked: boolean }) => {
+  return (
+    <Icon size={18}>
+      <rect x="4" y="4" width="16" height="16" rx="4" />
+      {checked && <path d="m8.5 12.2 2.5 2.5 4.5-5" />}
     </Icon>
   );
 };

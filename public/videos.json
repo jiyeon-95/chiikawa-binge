@@ -1,8 +1,8 @@
 {
-  "lastNewVideoAt": null,
+  "lastNewVideoAt": "2026-12-24T06:30:35.006Z",
   "releaseWeek": {
-    "start": "2026-12-16T15:00:00.000Z",
-    "found": 0
+    "start": "2026-12-23T15:00:00.000Z",
+    "found": 1
   },
   "videos": [
     {
@@ -1344,6 +1344,11 @@
       "id": "Xf08VbnGlWY",
       "title": "[전편공개]먼작귀(먼가 작고 귀여운 녀석) 267화_샘솟는 곳 3",
       "publishedAt": "2026-12-17T00:01:13Z"
+    },
+    {
+      "id": "nuUSGuEzOTc",
+      "title": "☆기간 한정☆ 먼작귀(먼가 작고 귀여운 녀석) 1~280화[5시간] 몰아보기",
+      "publishedAt": "2026-12-24T00:00:07Z"
     }
   ]
 }
